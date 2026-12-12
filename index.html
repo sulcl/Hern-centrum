@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Herní centrum</title>
+<meta name="theme-color" content="#fff7e8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
@@ -646,6 +649,11 @@ function gameNedotykej($c,done){
     else{ sndBad(); btn.classList.add("wrong"); msg.textContent="Toho ne — počkej na správný"; advance(false); }
   };
   next();
+}
+
+/* offline režim (PWA) — jen na https hostingu */
+if('serviceWorker' in navigator && location.protocol==='https:'){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
 
 </script>
