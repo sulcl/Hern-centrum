@@ -113,6 +113,52 @@ h1{font-size:clamp(30px,6vw,48px);text-align:center;margin:18px 0 8px}
 
 .item-name{text-align:center;font-size:clamp(22px,4.5vw,30px);font-weight:700;margin-top:8px}
 
+/* ===== UI: klidný pastelový minimalismus, přírodní paleta ===== */
+:root{--ink:#3f3428;--muted:#8a7a63;--sage:#7d9b76;--sage-dark:#5f7f59;--terra:#d08c60;--sand:#e8d9bd}
+body{font-family:ui-rounded,"Segoe UI",system-ui,-apple-system,sans-serif;color:var(--ink);
+ background:
+  radial-gradient(circle at 12% 8%,rgba(168,195,160,.20) 0 90px,transparent 91px),
+  radial-gradient(circle at 88% 16%,rgba(233,196,106,.18) 0 70px,transparent 71px),
+  radial-gradient(rgba(138,122,99,.10) 1.6px,transparent 1.7px),
+  linear-gradient(#fdf6e9,#f9efdb);
+ background-size:auto,auto,26px 26px,auto;background-attachment:fixed}
+#topbar{background:rgba(253,246,233,.82);backdrop-filter:blur(8px)}
+.icon-btn{border-radius:999px;box-shadow:0 4px 14px rgba(95,79,52,.14)}
+#stars{border-radius:999px;box-shadow:0 4px 14px rgba(95,79,52,.14);color:#d99a2b}
+h1{letter-spacing:.2px}
+.subtitle{color:var(--muted)}
+.tile{background:var(--tile,#fff);border-radius:34px;box-shadow:0 10px 24px rgba(95,79,52,.13);
+ transition:transform .18s ease,box-shadow .18s ease}
+.tile:hover{transform:translateY(-3px);box-shadow:0 14px 28px rgba(95,79,52,.16)}
+.tile:active{transform:scale(.97);box-shadow:0 6px 16px rgba(95,79,52,.14)}
+.tile img{border-radius:24px;background:rgba(255,255,255,.75)}
+.tile .tile-sub{color:var(--muted)}
+.profile-badge{color:var(--sage-dark)}
+.level-btn{border-color:var(--sand);box-shadow:0 4px 12px rgba(95,79,52,.10)}
+.level-btn.active{border-color:var(--terra);background:#fbeedd;color:var(--ink)}
+.progress .dot{background:#e6d7ba}
+.progress .dot.done{background:var(--sage)}
+.big-btn{background:var(--sage);box-shadow:0 10px 22px rgba(95,127,89,.35);border-radius:999px;transition:transform .15s ease}
+.big-btn:active{transform:scale(.96);box-shadow:0 5px 14px rgba(95,127,89,.3)}
+.big-btn.secondary{background:#fff;box-shadow:0 8px 20px rgba(95,79,52,.14)}
+.card{border-radius:26px;box-shadow:0 8px 20px rgba(95,79,52,.12);transition:transform .15s ease}
+.card:active{transform:scale(.96)}
+.card.back{background:repeating-linear-gradient(45deg,#cfe0c6,#cfe0c6 18px,#bcd3b0 18px,#bcd3b0 36px)}
+.card.matched{outline-color:var(--sage)}
+.card.selected{outline-color:var(--terra)}
+.dobble-card{border-radius:44px;box-shadow:0 12px 28px rgba(95,79,52,.14)}
+.target-img,.sort-item,.semafor-btn,.gonogo-btn{border-radius:34px;box-shadow:0 10px 24px rgba(95,79,52,.13)}
+.basket{border-color:#d8c39a;background:rgba(255,253,246,.9);box-shadow:0 8px 20px rgba(95,79,52,.10)}
+.seq-pad{border-radius:32px;box-shadow:0 8px 20px rgba(95,79,52,.12)}
+.help-box{border-radius:36px;box-shadow:0 18px 44px rgba(63,52,40,.25)}
+.reward{position:relative;overflow:hidden}
+.reward .big-star{color:#e9b949;text-shadow:0 10px 24px rgba(217,154,43,.35)}
+.confetti{position:absolute;top:-16px;width:12px;height:18px;border-radius:4px;opacity:.85;
+ animation:confettiFall 2.6s ease-in forwards}
+@keyframes confettiFall{to{transform:translateY(520px) rotate(540deg);opacity:0}}
+#app{animation:screenIn .28s ease}
+@keyframes screenIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
 </style>
 </head>
 <body>
@@ -227,12 +273,18 @@ function progressHtml(done,total){
 function imgTag(item){ return `<img src="${item.img}" alt="${esc(item.name)}" draggable="false">`; }
 
 /* ---------- obrazovky ---------- */
+const TILE_COLORS={mladsi:"#dcead2",starsi:"#f6ddc8",sourozenci:"#e8e2f2",
+ pexeso:"#dcead2",najdi:"#f6ddc8",kim:"#d9e8e4",semafor:"#f7e3c3",poradi:"#e8e2f2",
+ nepatri:"#f3dcd2",hledej:"#dbe7f0",trideni:"#e6ecd2",nedotykej:"#f6d9d9",
+ zvirata:"#dcead2",rostliny:"#e2ecd2",jidla:"#f7e3c3",postavy:"#e8e2f2",doprava:"#dbe7f0",
+ domov:"#f3e2d2",obleceni:"#f6d9e2",nastroje:"#e8e2f2",povolani:"#d9e8e4",priroda:"#d5e8dd"};
+const tileStyle=id=>` style="--tile:${TILE_COLORS[id]||"#ffffff"}"`;
 function screenProfiles(){
   state.session++;
   state.profile=null; state.game=null; state.theme=null; updateTurn(); updateStars();
   $app.innerHTML=`<h1>Herní centrum</h1><p class="subtitle">Kdo bude hrát?</p>
   <div class="tiles">${PROFILES.map(p=>`
-    <button class="tile" data-profile="${p.id}">
+    <button class="tile"${tileStyle(p.id)} data-profile="${p.id}">
       <div class="profile-badge">${p.badge}</div>
       <div class="tile-label">${p.label}</div><div class="tile-sub">${p.sub}</div>
     </button>`).join("")}</div>`;
@@ -247,7 +299,7 @@ function screenGames(){
   <div class="tiles">${GAMES.map(g=>{
     const th=DATA.themes.find(t=>t.id===preview[g.id]);
     const item=th.items[Math.floor(Math.random()*8)];
-    return `<button class="tile" data-game="${g.id}">${imgTag(item)}
+    return `<button class="tile"${tileStyle(g.id)} data-game="${g.id}">${imgTag(item)}
       <div class="tile-label">${g.label}</div><div class="tile-sub">${g.sub}</div></button>`;
   }).join("")}</div>`;
   $app.querySelectorAll("[data-game]").forEach(b=>b.onclick=()=>{sndTap();state.game=b.dataset.game;screenThemes();});
@@ -257,7 +309,7 @@ function screenThemes(){
   $app.innerHTML=`<h1>${g.label}</h1><p class="subtitle">Vyber obrázky a úroveň</p>
   <div class="levels">${[1,2,3].map(l=>`<button class="level-btn${state.level===l?" active":""}" data-level="${l}" aria-label="Úroveň ${l}">${"●".repeat(l)}</button>`).join("")}</div>
   <div class="tiles">${DATA.themes.map(t=>`
-    <button class="tile" data-theme="${t.id}">${imgTag(t.items[0])}
+    <button class="tile"${tileStyle(t.id)} data-theme="${t.id}">${imgTag(t.items[0])}
       <div class="tile-label">${t.name}</div></button>`).join("")}</div>`;
   $app.querySelectorAll("[data-level]").forEach(b=>b.onclick=()=>{sndTap();state.level=+b.dataset.level;screenThemes();});
   $app.querySelectorAll("[data-theme]").forEach(b=>b.onclick=()=>{sndTap();state.theme=b.dataset.theme;startGame();});
@@ -288,7 +340,8 @@ function roundDone(){
   stars[starKey()]=(stars[starKey()]||0)+1;
   localStorage.setItem("hc-stars",JSON.stringify(stars));
   updateStars(); sndWin();
-  $app.innerHTML=`<div class="reward"><div class="big-star">★</div>
+  const confetti=Array.from({length:26},(_,i)=>`<span class="confetti" style="left:${(i*37)%100}%;background:${["#a8c3a0","#e0a899","#e9c46a","#a3b8cc","#c9b8dd"][i%5]};animation-delay:${(i%9)*0.12}s"></span>`).join("");
+  $app.innerHTML=`<div class="reward">${confetti}<div class="big-star">★</div>
     <h1>Hotovo!</h1><p class="subtitle">Získali jste hvězdičku</p>
     <div class="btn-row">
       <button class="big-btn" id="again">Hrát znovu</button>
@@ -301,7 +354,7 @@ document.getElementById("btn-home").onclick=()=>{sndTap();screenProfiles();};
 document.getElementById("btn-help").onclick=()=>{ sndTap();
   if(state.game) showHelp(state.game,"Zavřít");
   else $app.innerHTML=`<h1>Jak se hraje?</h1><p class="subtitle">Vyber hru a ukážu ti návod</p>
-    <div class="tiles">${GAMES.map(g=>`<button class="tile" data-help="${g.id}"><div class="tile-label">${g.label}</div><div class="tile-sub">${g.sub}</div></button>`).join("")}</div>`;
+    <div class="tiles">${GAMES.map(g=>`<button class="tile"${tileStyle(g.id)} data-help="${g.id}"><div class="tile-label">${g.label}</div><div class="tile-sub">${g.sub}</div></button>`).join("")}</div>`;
   $app.querySelectorAll("[data-help]").forEach(b=>b.onclick=()=>showHelp(b.dataset.help,"Zavřít"));
 };
 const btnSound=document.getElementById("btn-sound");
