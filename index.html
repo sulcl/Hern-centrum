@@ -29,7 +29,7 @@ h1{font-size:clamp(30px,6vw,48px);text-align:center;margin:18px 0 8px}
 .tile img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:18px;background:#fff}
 .tile .tile-label{font-size:clamp(22px,4vw,30px);font-weight:700;margin-top:10px}
 .tile .tile-sub{font-size:18px;color:#8a7257}
-.profile-badge{font-size:64px;line-height:1.2}
+.profile-badge{font-size:clamp(30px,7vw,52px);font-weight:800;line-height:1.2;letter-spacing:1px}
 .levels{display:flex;justify-content:center;gap:14px;margin:6px 0 22px}
 .level-btn{width:64px;height:64px;border-radius:50%;border:4px solid #e8d9bd;background:#fff;font-size:26px;cursor:pointer;color:#b89b6d;font-family:inherit;font-weight:700}
 .level-btn.active{border-color:#f5a623;background:#fff3d6;color:#3d2c1e}
@@ -136,9 +136,9 @@ let stars = {};
 try { stars = JSON.parse(localStorage.getItem("hc-stars")||"{}"); } catch(e){ stars={}; }
 
 const PROFILES = [
-  {id:"mladsi", label:"Mladší", sub:"2,5 roku", badge:"2½", defLevel:1, tasks:5},
-  {id:"starsi", label:"Starší", sub:"6 let", badge:"6", defLevel:2, tasks:8},
-  {id:"sourozenci", label:"Sourozenci", sub:"spolu", badge:"2½+6", defLevel:1, tasks:6},
+  {id:"mladsi", label:"Mini hráč", sub:"cca 2–4 roky", badge:"MINI", defLevel:1, tasks:5},
+  {id:"starsi", label:"Mega hráč", sub:"cca 5–7 let", badge:"MEGA", defLevel:2, tasks:8},
+  {id:"sourozenci", label:"Sourozenci", sub:"spolu", badge:"MINI+MEGA", defLevel:1, tasks:6},
 ];
 const GAMES = [
   {id:"pexeso", label:"Pexeso", sub:"najdi dvojice", render:gamePexeso,

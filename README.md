@@ -6,7 +6,7 @@ Responzivní HTML herní centrum pro děti přibližně od 2,5 do 6 let. Rozvíj
 
 ## Jak se hraje
 
-1. Vyber profil: **Mladší (2½)**, **Starší (6)** nebo **Sourozenci spolu**.
+1. Vyber profil: **Mini hráč** (cca 2–4 roky), **Mega hráč** (cca 5–7 let) nebo **Sourozenci spolu**.
 2. Vyber hru a obrázkové téma.
 3. Obtížnost se nastaví sama podle profilu, úroveň 1–3 jde změnit přímo ve hře.
 
