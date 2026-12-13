@@ -179,6 +179,15 @@ const DATA = window.HC_DATA;
 const $app = document.getElementById("app");
 const state = { profile:null, game:null, theme:null, level:1, turn:0, session:0, sound: localStorage.getItem("hc-sound")!=="off" };
 let stars = {};
+let installPrompt=null;
+window.addEventListener("beforeinstallprompt",e=>{
+  e.preventDefault(); installPrompt=e;
+  const b=document.getElementById("btn-install"); if(b) b.hidden=false;
+});
+window.addEventListener("appinstalled",()=>{
+  installPrompt=null;
+  const b=document.getElementById("btn-install"); if(b) b.hidden=true;
+});
 try { stars = JSON.parse(localStorage.getItem("hc-stars")||"{}"); } catch(e){ stars={}; }
 
 const PROFILES = [
@@ -288,9 +297,16 @@ function screenProfiles(){
       <div class="profile-badge">${p.badge}</div>
       <div class="tile-label">${p.label}</div><div class="tile-sub">${p.sub}</div>
     </button>`).join("")}</div>
-  <p style="text-align:center;margin-top:26px"><button id="btn-coffee" style="border:2px solid #e8d9bd;background:#fff;border-radius:999px;padding:12px 26px;font-size:17px;font-weight:600;color:#3f3428;cursor:pointer;font-family:inherit">☕ Kup mi kafe</button></p>
+  <p style="text-align:center;margin-top:26px"><button id="btn-install" ${installPrompt?"":"hidden"} style="border:2px solid #b9cfb2;background:#eef4e9;border-radius:999px;padding:12px 26px;font-size:17px;font-weight:700;color:#3f3428;cursor:pointer;font-family:inherit;margin-bottom:10px">📲 Nainstalovat aplikaci</button><br><button id="btn-coffee" style="border:2px solid #e8d9bd;background:#fff;border-radius:999px;padding:12px 26px;font-size:17px;font-weight:600;color:#3f3428;cursor:pointer;font-family:inherit">☕ Kup mi kafe</button></p>
   <p style="text-align:center;color:#a08c6d;font-size:14px">Pro rodiče: hra je zdarma, příspěvek je dobrovolný.</p>`;
   document.getElementById("btn-coffee").onclick=()=>window.Coffee.open();
+  document.getElementById("btn-install").onclick=async()=>{
+    if(!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt=null;
+    document.getElementById("btn-install").hidden=true;
+  };
   $app.querySelectorAll("[data-profile]").forEach(b=>b.onclick=()=>{
     sndTap(); state.profile=b.dataset.profile; state.level=profileDef().defLevel; state.turn=0; updateStars(); screenGames();
   });
