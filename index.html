@@ -1049,7 +1049,8 @@ const CARDS=[
     {"id":"uzemi-io","nazev":"Území.io","popis":"Dobývej území a vyhni se soupeřům","popis_i18n":{"cs":"Dobývej území a vyhni se soupeřům","en":"Claim territory and dodge your rivals","de":"Erobere Gebiet und weiche deinen Gegnern aus"},"url":"https://sulcl.github.io/Uzemi-io/","emoji":"🟦","barva":"#2f7fd0","pozadi":"#e3f0fb"},
     {"id":"cti-a-oblec","nazev":"Čti a obleč","popis":"Čtení slov vydělává na oblečky","popis_i18n":{"cs":"Čtení slov vydělává na oblečky","en":"Reading words earns cute outfits","de":"Mit Lesen verdienst du süße Outfits"},"url":"https://sulcl.github.io/Cti-a-oblec/","emoji":"✨","barva":"#e7549c","pozadi":"#fde8f3"},
     {"id":"vzory","nazev":"Vzory, které rostou","popis":"Pascal, fraktály a mapa kouzel pro děti","popis_i18n":{"cs":"Pascal, fraktály a mapa kouzel pro děti","en":"Pascal, fractals and a map of magic for kids","de":"Pascal, Fraktale und eine Zauberkarte für Kinder"},"url":"https://sulcl.github.io/Vzory-ktere-rostou/","emoji":"🔺","barva":"#d97742","pozadi":"#fbeadd"},
-    {"id":"kudy-tece-svet","nazev":"Kudy teče svět","popis":"Rovnováha od řeky až po receptory v těle","popis_i18n":{"cs":"Rovnováha od řeky až po receptory v těle","en":"Balance from the river to receptors in your body","de":"Gleichgewicht vom Fluss bis zu den Rezeptoren in deinem Körper"},"url":"https://sulcl.github.io/Kudy-tece-svet/","emoji":"🌊","barva":"#1f8a8a","pozadi":"#e0f2f2"}
+    {"id":"kudy-tece-svet","nazev":"Kudy teče svět","popis":"Rovnováha od řeky až po receptory v těle","popis_i18n":{"cs":"Rovnováha od řeky až po receptory v těle","en":"Balance from the river to receptors in your body","de":"Gleichgewicht vom Fluss bis zu den Rezeptoren in deinem Körper"},"url":"https://sulcl.github.io/Kudy-tece-svet/","emoji":"🌊","barva":"#1f8a8a","pozadi":"#e0f2f2"},
+    {"id":"nikdo-neveli","nazev":"Nikdo nevelí","popis":"Hejno, světlušky a mravenci: nikdo jim nevelí","popis_i18n":{"cs":"Hejno, světlušky a mravenci: nikdo jim nevelí","en":"Flocks, fireflies and ants: nobody is in charge","de":"Schwarm, Glühwürmchen und Ameisen: Niemand hat das Kommando"},"url":"https://sulcl.github.io/Nikdo-neveli/","emoji":"🐦","barva":"#33505f","pozadi":"#dceef5"}
   ]};
 
   function platny(d) {
@@ -1524,8 +1525,179 @@ const TILE_COLORS={mladsi:"#dcead2",starsi:"#f6ddc8",sourozenci:"#e8e2f2",
  domov:"#f3e2d2",obleceni:"#f6d9e2",nastroje:"#e8e2f2",povolani:"#d9e8e4",priroda:"#d5e8dd"};
 const tileStyle=id=>` style="--tile:${TILE_COLORS[id]||"#ffffff"}"`;
 let aktualniObrazovka="profily";
+
+/* ---------- systémové tlačítko Zpět (Android back / gesto), od verze 1.3 ----------
+   Zásobník navStack zrcadlí záznamy historie prohlížeče: hlavní obrazovka
+   (profily) je základní záznam bez pushState, každá další obrazovka a každý
+   otevřený panel (kafe, feedback, nápověda hry) má právě jeden záznam.
+   Systémové Zpět proto nejdřív zavře panel, pak se vrací po obrazovkách
+   (hra -> témata -> hry -> profily, kartička -> kartičky -> profily)
+   a teprve na hlavní obrazovce aplikaci opustí. Drobné kroky ve hře
+   (otázky, další kartička, změna úrovně) záznam nevytvářejí; dokončení
+   kola záznam hry jen přepíše (replaceState), takže Zpět z odměny nevede
+   zpět do dohrané hry. Vnitřní Zavřít/Domů příslušné záznamy odvine přes
+   history.go() s potlačeným popstate, aby nevznikl dvojí skok.
+   Panely ze sdílených snippetů (kafe, feedback) hlídá MutationObserver,
+   sdílené soubory se kvůli tomu nemění. Proužek nové verze panel není
+   a Zpět ho nezavírá. Když pushState selže (např. souborový režim),
+   historie se vůbec nemanipuluje a Zpět se chová jako dřív. */
+const NAV_HLOUBKA={profily:0,hry:1,karticky:1,temata:2,karticka:2,kartickyHotovo:2,hra:3,hotovo:3,napoveda:99};
+const navStack=[{screen:"profily"}];
+let navOk=true, navSuppress=0, navRestoring=false, navPopped=false, navPendingPush=false;
+function navSnapshot(screen){
+  return {screen,profile:state.profile,game:state.game,theme:state.theme,level:state.level};
+}
+function navHistoryPush(){
+  if(!navOk) return;
+  if(navSuppress>0){ navPendingPush=true; return; } // počkat na doběhnutí unwindu
+  try{ history.pushState({hcNav:navStack.length-1},""); }catch(e){ navOk=false; }
+}
+function navHistoryReplace(){
+  if(!navOk||navSuppress>0) return;
+  try{ history.replaceState({hcNav:navStack.length-1},""); }catch(e){ navOk=false; }
+}
+function navUnwind(n){
+  if(n<=0||!navOk) return;
+  navSuppress++;
+  try{ history.go(-n); }catch(e){ navSuppress--; navOk=false; }
+}
+function navPanelOpen(entry){
+  const el=entry.el;
+  return !!el&&el.isConnected&&el.style.display!=="none";
+}
+function navClosePanel(entry){
+  const el=entry.el; if(!el) return;
+  el.dataset.hcNavClosing="1"; // observer tohle zavření nemá odvíjet znovu
+  if(entry.panel==="kafe"&&window.Coffee) window.Coffee.close();
+  else if(el.isConnected) el.remove();
+}
+/* Sladění zásobníku při vnitřní navigaci na obrazovku: stejná obrazovka =
+   překreslení bez záznamu, obrazovka níž v zásobníku = odvinout k ní
+   (Domů, ukončení kartiček), hlubší = nový záznam, stejně hluboká jiná
+   (odměna místo hry, znovu) = přepsat záznam. */
+function navSync(screen){
+  if(navRestoring) return;
+  let panels=0;
+  while(navStack.length>1&&navStack[navStack.length-1].panel){
+    navClosePanel(navStack.pop()); panels++;
+  }
+  if(panels) navUnwind(panels);
+  const top=navStack[navStack.length-1];
+  if(top.screen===screen){
+    navStack[navStack.length-1]=navSnapshot(screen);
+    navHistoryReplace(); return;
+  }
+  const idx=navStack.map(e=>e.screen).lastIndexOf(screen);
+  if(idx>=0&&idx<navStack.length-1){
+    const n=navStack.length-1-idx;
+    navStack.length=idx+1;
+    navStack[idx]=navSnapshot(screen);
+    navUnwind(n); return;
+  }
+  if((NAV_HLOUBKA[screen]||0)>(NAV_HLOUBKA[top.screen]||0)){
+    navStack.push(navSnapshot(screen));
+    navHistoryPush();
+  }else{
+    navStack[navStack.length-1]=navSnapshot(screen);
+    navHistoryReplace();
+  }
+}
+function navRestore(entry){
+  document.querySelectorAll(".help-overlay").forEach(el=>el.remove());
+  if(entry.profile) state.profile=entry.profile;
+  if(entry.game) state.game=entry.game;
+  if(entry.theme) state.theme=entry.theme;
+  if(entry.level) state.level=entry.level;
+  navRestoring=true;
+  try{
+    if(entry.screen==="hry") screenGames();
+    else if(entry.screen==="temata") screenThemes();
+    else if(entry.screen==="karticky") screenCards();
+    else if(entry.screen==="karticka") showCard();
+    else if(entry.screen==="kartickyHotovo") cardsDone();
+    else if(entry.screen==="hra") startGame();
+    else screenProfiles();
+  }finally{ navRestoring=false; }
+}
+window.addEventListener("popstate",e=>{
+  if(navSuppress>0){ // vlastní unwind z vnitřního tlačítka
+    navSuppress--;
+    if(navPendingPush&&navSuppress===0){ navPendingPush=false; navHistoryPush(); }
+    return;
+  }
+  const idx=e.state&&typeof e.state.hcNav==="number"?e.state.hcNav:null;
+  const topIdx=navStack.length-1;
+  if(idx!==null&&idx===topIdx) return;
+  if(idx!==null&&idx>topIdx){
+    /* Dopředu neumíme obrazovku obnovit, vrátíme se na současnou.
+       Záznam z doby před reloadem ale nesmí uživatele uvěznit. */
+    if(navPopped){
+      navSuppress++;
+      try{ history.back(); }catch(err){ navSuppress--; }
+    }
+    return;
+  }
+  const target=idx===null?topIdx-1:idx;
+  if(target<0) return;
+  navPopped=true;
+  let stalePanel=false, poppedScreen=false;
+  while(navStack.length-1>target){
+    const entry=navStack.pop();
+    if(entry.panel){
+      if(navPanelOpen(entry)) navClosePanel(entry);
+      else stalePanel=true; // panel už zavřelo vnitřní tlačítko
+    }else poppedScreen=true;
+  }
+  if(poppedScreen){ navRestore(navStack[navStack.length-1]); return; }
+  if(stalePanel){ try{ history.back(); }catch(err){} } // pokračovat na další záznam
+  /* jinak se zavřel jen panel a obrazovka pod ním zůstává */
+});
+/* Panely: kafe (.coffee-ov, display flex/none), nápověda (.help-overlay)
+   a feedback ze sdíleného snippetu (fixní overlay bez třídy, jen veřejná
+   verze). Úvodní nápověda před hrou má hcNoNav: patří k záznamu hry,
+   Zpět z ní odchází rovnou na témata, tlačítko Hrát nic neodvíjí. */
+function navPanelKind(el){
+  if(!el||el.nodeType!==1) return null;
+  if(el.classList.contains("coffee-ov")) return "kafe";
+  if(el.classList.contains("help-overlay")) return el.dataset.hcNoNav?null:"napoveda";
+  if(el.id!=="update-bar"&&el.style.position==="fixed"&&parseInt(el.style.zIndex,10)>=9999) return "feedback";
+  return null;
+}
+function navPanelChanged(el,removed){
+  const kind=navPanelKind(el); if(!kind) return;
+  const idx=navStack.findIndex(e=>e.el===el);
+  const open=!removed&&el.isConnected&&el.style.display!=="none";
+  if(open){
+    if(idx>=0) return;
+    delete el.dataset.hcNavClosing;
+    navStack.push({panel:kind,el});
+    navHistoryPush();
+  }else{
+    if(el.dataset.hcNavClosing||idx<0) return;
+    if(idx===navStack.length-1){ navStack.pop(); navUnwind(1); }
+    /* není nahoře: záznam přeskočí popstate jako stalePanel */
+  }
+}
+new MutationObserver(muts=>{
+  for(const m of muts){
+    if(m.type==="childList"&&m.target===document.body){
+      m.addedNodes.forEach(el=>navPanelChanged(el,false));
+      m.removedNodes.forEach(el=>navPanelChanged(el,true));
+    }else if(m.type==="attributes"&&m.target.parentElement===document.body){
+      navPanelChanged(m.target,false);
+    }
+  }
+}).observe(document.body,{childList:true,attributes:true,attributeFilter:["style"],subtree:true});
+try{
+  const initIdx=history.state&&typeof history.state.hcNav==="number"?history.state.hcNav:null;
+  history.replaceState({hcNav:0},"");
+  if(initIdx>0){ /* reload uprostřed aplikace: srovnat historii na hlavní obrazovku */
+    navPopped=true; navSuppress++; history.go(-initIdx);
+  }
+}catch(e){ navOk=false; }
+
 function screenProfiles(){
-  aktualniObrazovka="profily";
+  aktualniObrazovka="profily"; navSync("profily");
   state.session++;
   state.profile=null; state.game=null; state.theme=null; updateTurn(); updateStars();
   $app.innerHTML=`<h1>Herní centrum</h1><p class="subtitle">${t("app.popisek")}</p>
@@ -1560,7 +1732,7 @@ function screenProfiles(){
   });
 }
 function screenGames(){
-  aktualniObrazovka="hry";
+  aktualniObrazovka="hry"; navSync("hry"); state.session++;
   state.game=null; updateTurn();
   const preview={pexeso:"zvirata",najdi:"doprava",kim:"rostliny",semafor:"jidla",poradi:"zvirata",nepatri:"jidla",hledej:"rostliny",trideni:"zvirata",nedotykej:"povolani"};
   $app.innerHTML=`<h1>${t("vyber.hru")}</h1><p class="subtitle">${profilNazev(state.profile)}</p>
@@ -1573,7 +1745,7 @@ function screenGames(){
   $app.querySelectorAll("[data-game]").forEach(b=>b.onclick=()=>{sndTap();state.game=b.dataset.game;screenThemes();});
 }
 function screenThemes(){
-  aktualniObrazovka="temata";
+  aktualniObrazovka="temata"; navSync("temata"); state.session++;
   const g=GAMES.find(x=>x.id===state.game);
   $app.innerHTML=`<h1>${hraNazev(g.id)}</h1><p class="subtitle">${t("vyber.obrazky")}</p>
   <div class="levels">${[1,2,3].map(l=>`<button class="level-btn${state.level===l?" active":""}" data-level="${l}" aria-label="${t("aria.uroven",{n:l})}">${"●".repeat(l)}</button>`).join("")}</div>
@@ -1589,11 +1761,12 @@ function showHelp(gameId,btnLabel,onClose){
   ov.innerHTML=`<div class="help-box"><h2>${hraNazev(g.id)}</h2>
     <ol>${[1,2,3].map(i=>`<li>${t("hra."+g.id+".help"+i)}</li>`).join("")}</ol>
     <button class="big-btn" id="help-ok">${btnLabel}</button></div>`;
+  if(onClose) ov.dataset.hcNoNav="1";
   document.body.appendChild(ov);
   ov.querySelector("#help-ok").onclick=()=>{ sndTap(); ov.remove(); if(onClose)onClose(); };
 }
 function startGame(){
-  aktualniObrazovka="hra";
+  aktualniObrazovka="hra"; navSync("hra");
   state.turn=0; updateTurn();
   const session=++state.session;
   const done=()=>{ if(session===state.session) roundDone(); };
@@ -1607,7 +1780,7 @@ function startGame(){
   }
 }
 function roundDone(){
-  aktualniObrazovka="hotovo";
+  aktualniObrazovka="hotovo"; navSync("hotovo");
   stars[starKey()]=(stars[starKey()]||0)+1;
   localStorage.setItem("hc-stars",JSON.stringify(stars));
   updateStars(); sndWin();
@@ -1624,7 +1797,7 @@ function roundDone(){
 document.getElementById("btn-home").onclick=()=>{sndTap();screenProfiles();};
 document.getElementById("btn-help").onclick=()=>{ sndTap();
   if(state.game) showHelp(state.game,t("sdilene.obecne.zavrit"));
-  else { aktualniObrazovka="napoveda";
+  else { aktualniObrazovka="napoveda"; navSync("napoveda");
     $app.innerHTML=`<h1>${t("napoveda.titulek")}</h1><p class="subtitle">${t("napoveda.sub")}</p>
     <div class="tiles">${GAMES.map(g=>`<button class="tile"${tileStyle(g.id)} data-help="${g.id}"><div class="tile-label">${hraNazev(g.id)}</div><div class="tile-sub">${hraSub(g.id)}</div></button>`).join("")}</div>`;
   }
@@ -1678,9 +1851,11 @@ function gamePexeso($c,done){
 
 /* ---------- NAJDI STEJNÝ ---------- */
 function gameNajdi($c,done){
+  const session=state.session;
   const total=profileDef().tasks; let task=0;
   const simple = state.profile==="mladsi" || (state.profile==="sourozenci"&&state.level===1);
   function next(){
+    if(session!==state.session) return;
     if(task>=total){ done(); return; }
     let wrong=0;
     if(simple){
@@ -1727,11 +1902,13 @@ function gameNajdi($c,done){
 
 /* ---------- KIMOVA HRA ---------- */
 function gameKim($c,done){
+  const session=state.session;
   const total=profileDef().tasks; let task=0;
   const nMap={mladsi:[3,4,5],starsi:[5,7,9],sourozenci:[4,6,8]};
   const n=nMap[state.profile][state.level-1];
   const nMissing=(state.level===3&&state.profile!=="mladsi")?2:1;
   function next(){
+    if(session!==state.session) return;
     if(task>=total){ done(); return; }
     const items=sample(pool(),n);
     const missing=sample(items,nMissing);
@@ -1765,6 +1942,7 @@ function gameKim($c,done){
 
 /* ---------- SEMAFOR ---------- */
 function gameSemafor($c,done){
+  const session=state.session;
   const total=state.profile==="mladsi"?6:state.profile==="starsi"?10:8;
   let task=0, timer=null, phase="wait";
   const item=sample(pool(),1)[0];
@@ -1782,6 +1960,7 @@ function gameSemafor($c,done){
     const fake = state.profile!=="mladsi" && state.level>=2 && Math.random()<0.45;
     clearTimeout(timer);
     timer=setTimeout(()=>{
+      if(session!==state.session) return;
       if(fake){ phase="fake"; setLight("yellow"); tone(392,0.18,"triangle"); msg.textContent=t("semafor.jestePockej");
         timer=setTimeout(()=>{ if(phase==="fake") startWait(); },800+Math.random()*700);
       }else{ phase="go"; setLight("green"); tone(784,0.22,"triangle"); msg.textContent=t("semafor.ted"); }
@@ -1801,6 +1980,7 @@ function gameSemafor($c,done){
 
 /* ---------- POŘADÍ ---------- */
 function gamePoradi($c,done){
+  const session=state.session;
   const total=state.profile==="mladsi"?4:state.profile==="starsi"?6:5;
   const lenMap={mladsi:[2,3,3],starsi:[3,5,7],sourozenci:[2,4,5]};
   const seqLen=lenMap[state.profile][state.level-1];
@@ -1808,6 +1988,7 @@ function gamePoradi($c,done){
   const tones=[523,587,659,784];
   let task=0;
   function next(){
+    if(session!==state.session) return;
     if(task>=total){ done(); return; }
     const seq=Array.from({length:seqLen},()=>Math.floor(Math.random()*4));
     let pos=0, accepting=false, wrong=0;
@@ -1842,11 +2023,13 @@ screenProfiles();
 
 /* ---------- CO SEM NEPATŘÍ (kategorizace, pozornost) ---------- */
 function gameNepatri($c,done){
+  const session=state.session;
   const total=profileDef().tasks; let task=0;
   const nMap={mladsi:[4,4,5],starsi:[5,6,6],sourozenci:[4,5,6]};
   const n=nMap[state.profile][state.level-1];
   const related={zvirata:"priroda",rostliny:"jidla",jidla:"rostliny",doprava:"povolani",povolani:"doprava",domov:"obleceni",obleceni:"domov",nastroje:"domov",priroda:"rostliny"};
   function next(){
+    if(session!==state.session) return;
     if(task>=total){ done(); return; }
     const main=sample(pool(),n-1);
     const otherThemes=DATA.themes.filter(t=>t.id!==state.theme);
@@ -1874,10 +2057,12 @@ function gameNepatri($c,done){
 
 /* ---------- NAJDI OBRÁZEK (vizuální hledání, pozornost) ---------- */
 function gameHledej($c,done){
+  const session=state.session;
   const total=profileDef().tasks; let task=0;
   const nMap={mladsi:[6,6,8],starsi:[12,16,20],sourozenci:[8,12,16]};
   const n=Math.min(nMap[state.profile][state.level-1], pool().length);
   function next(){
+    if(session!==state.session) return;
     if(task>=total){ done(); return; }
     const items=sample(pool(),n), target=items[0];
     let wrong=0;
@@ -1901,6 +2086,7 @@ function gameHledej($c,done){
 
 /* ---------- TŘÍDĚNÍ (pravidla, kognitivní flexibilita) ---------- */
 function gameTrideni($c,done){
+  const session=state.session;
   const total=state.profile==="mladsi"?6:state.profile==="starsi"?10:8;
   let task=0;
   const other=sample(DATA.themes.filter(t=>t.id!==state.theme),1)[0];
@@ -1908,6 +2094,7 @@ function gameTrideni($c,done){
   const switchAt = state.level>=2 ? Math.floor(total/2) : -1;
   function itemPool(t){ return state.profile==="mladsi" ? t.items.filter(i=>i.core) : t.items; }
   function next(){
+    if(session!==state.session) return;
     if(task>=total){ done(); return; }
     if(task===switchAt && task>0){
       baskets=[baskets[1],baskets[0]]; sndTurn();
@@ -1988,7 +2175,7 @@ function cardsFiltered(){
   return CARDS.filter(c=>cardState.cats.has(c[0]) && c[1].split(" ").includes(cardState.age));
 }
 function screenCards(){
-  aktualniObrazovka="karticky";
+  aktualniObrazovka="karticky"; navSync("karticky");
   state.session++; state.game=null; updateTurn();
   const n=cardsFiltered().length;
   $app.innerHTML=`<h1>${t("karticky.titulek")}</h1><p class="subtitle">${t("karticky.sub")}</p>
@@ -2016,7 +2203,7 @@ function startCards(){
 }
 function showCard(){
   if(cardState.idx>=cardState.deck.length){cardsDone();return;}
-  aktualniObrazovka="karticka";
+  aktualniObrazovka="karticka"; navSync("karticka");
   const c=cardState.deck[cardState.idx],cat=CARD_CATS[c[0]],txt=kartickaText(c);
   $app.innerHTML=`<p class="subtitle" style="margin-top:10px">${t("karticky.z",{i:cardState.idx+1,n:cardState.deck.length})}</p>
   <div class="talk-card" style="--cat:${cat.color};--catbg:${cat.bg}">
@@ -2034,8 +2221,8 @@ function showCard(){
   document.getElementById("card-end").onclick=()=>{sndTap();screenCards();};
 }
 function cardsDone(){
-  aktualniObrazovka="kartickyHotovo";
-  sndWin();
+  aktualniObrazovka="kartickyHotovo"; navSync("kartickyHotovo");
+  if(!navRestoring) sndWin();
   const confetti=Array.from({length:26},(_,i)=>`<span class="confetti" style="left:${(i*37)%100}%;background:${["#a8c3a0","#e0a899","#e9c46a","#a3b8cc","#c9b8dd"][i%5]};animation-delay:${(i%9)*0.12}s"></span>`).join("");
   $app.innerHTML=`<div class="reward">${confetti}<div class="big-star">💬</div>
     <h1>${t("karticky.prazdny")}</h1><p class="subtitle">${t("karticky.prosli",{n:cardState.played})}</p>
@@ -2244,7 +2431,7 @@ I18n.onChange(()=>{
   };
 })();
 
-Mereni.init({app:'herni-centrum',verze:'1.2'});
+Mereni.init({app:'herni-centrum',verze:'1.3'});
 document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#btn-download'))Mereni.udalost('stazeni-zalohy');},true);
 /* Nápady a připomínky — společný snippet pro všechny aplikace.
    Nenápadný odkaz „💡 Nápad nebo připomínka“ otevře krátký formulář.
@@ -2489,7 +2676,7 @@ document.addEventListener('click',function(e){if(e.target.closest&&e.target.clos
   };
 })();
 
-(function(){function umisti(){var d=document.getElementById('dalsi-aplikace');if(d&&!document.getElementById('napady-odkaz')){var c=document.createElement('div');c.id='napady-odkaz';c.style.cssText='text-align:center;margin-top:8px';d.after(c);Napady.render(c,{app:'herni-centrum',verze:'1.2',theme:'svetla'});}}new MutationObserver(umisti).observe(document.getElementById('app'),{childList:true});umisti();})();
+(function(){function umisti(){var d=document.getElementById('dalsi-aplikace');if(d&&!document.getElementById('napady-odkaz')){var c=document.createElement('div');c.id='napady-odkaz';c.style.cssText='text-align:center;margin-top:8px';d.after(c);Napady.render(c,{app:'herni-centrum',verze:'1.3',theme:'svetla'});}}new MutationObserver(umisti).observe(document.getElementById('app'),{childList:true});umisti();})();
 </script>
 </body>
 </html>
