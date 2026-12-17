@@ -1401,6 +1401,178 @@ window.downloadCurrentVersion = async function(filename){
 
 </script>
 <script>
+/* Návod k instalaci — společný snippet pro všechny aplikace (pilot: Herní centrum, 2026-12-17).
+   Tlačítko „Nainstalovat aplikaci“ je viditelné vždy, když aplikace neběží
+   nainstalovaná. Když prohlížeč nabídne instalaci (beforeinstallprompt),
+   klepnutí ji spustí. Když ne, klepnutí otevře návod pro danou platformu
+   a prohlížeč jako spodní panel; odkazy do obchodů jen jako vedlejší možnost.
+   Žádné vyskakovací výzvy, funguje offline, texty cs/en/de uvnitř snippetu.
+
+   Použití v aplikaci:
+     InstallGuide.bind(buttonElement, {lang: function(){ return I18n.lang; }});
+   Tlačítko si aplikace vykresluje sama (vlastní vzhled i popisek), snippet
+   řeší viditelnost, klepnutí a panel s návodem. Při překreslení obrazovky
+   stačí bind zavolat znovu na nové tlačítko.
+   Panel má třídu .install-guide-ov a je fixní overlay — systémové tlačítko
+   Zpět ho zavírá přes hlídač panelů v aplikaci (MutationObserver). */
+(function(){
+  if(window.InstallGuide) return;
+  var deferredPrompt=null, installed=false, bound=[];
+  function isStandalone(){
+    try{
+      return window.matchMedia("(display-mode: standalone)").matches ||
+             window.matchMedia("(display-mode: fullscreen)").matches ||
+             window.matchMedia("(display-mode: minimal-ui)").matches ||
+             window.navigator.standalone===true;
+    }catch(e){ return false; }
+  }
+  function refresh(){
+    var hide=installed||isStandalone();
+    bound=bound.filter(function(b){ return b.el.isConnected; });
+    bound.forEach(function(b){ b.el.hidden=hide; });
+  }
+  window.addEventListener("beforeinstallprompt",function(e){
+    e.preventDefault(); deferredPrompt=e; refresh();
+  });
+  window.addEventListener("appinstalled",function(){
+    installed=true; deferredPrompt=null; closeGuide(); refresh();
+  });
+
+  /* ---------- detekce platformy a prohlížeče ---------- */
+  function platform(ua){
+    ua=ua||navigator.userAgent||"";
+    var iOS=/iPhone|iPad|iPod/.test(ua) ||
+            (/Macintosh/.test(ua)&&navigator.maxTouchPoints>1); // iPad jako Mac
+    var android=/Android/.test(ua);
+    var firefox=/Firefox\/|FxiOS/.test(ua);
+    var edge=/Edg\/|EdgA\/|EdgiOS/.test(ua);
+    var chrome=/Chrome\/|CriOS|Chromium/.test(ua)&&!edge;
+    var safari=/Safari\//.test(ua)&&!chrome&&!edge&&!firefox&&!/OPR\/|SamsungBrowser/.test(ua);
+    if(iOS) return safari?"ios-safari":"ios-jiny";
+    if(android) return firefox?"android-firefox":"android-ostatni";
+    if(firefox) return "desktop-firefox";
+    if(safari) return "mac-safari";
+    return "desktop-ostatni";
+  }
+
+  /* ---------- texty ---------- */
+  var TEXTY={
+    cs:{nadpis:"Jak aplikaci nainstalovat",zavrit:"Zavřít",
+      uvod:"Nainstalovaná aplikace se otevře z plochy jako běžná aplikace a funguje i bez internetu.",
+      kroky:{
+        "ios-safari":["Klepni na tlačítko Sdílet (čtverec se šipkou nahoru).","Vyber „Přidat na plochu“.","Potvrď tlačítkem „Přidat“."],
+        "ios-jiny":["Klepni na tlačítko Sdílet nebo menu prohlížeče.","Vyber „Přidat na plochu“.","Potvrď tlačítkem „Přidat“. Když položku nevidíš, otevři stránku v Safari a postupuj stejně."],
+        "android-firefox":["Otevři menu prohlížeče (⋮).","Vyber „Přidat na plochu“.","Vznikne zkratka na ploše; aplikace se pak otevře ve Firefoxu."],
+        "android-ostatni":["Otevři menu prohlížeče (⋮).","Vyber „Instalovat aplikaci“ nebo „Přidat na plochu“.","Potvrď instalaci."],
+        "desktop-firefox":["Firefox na počítači instalaci aplikací nenabízí.","Otevři tuto stránku v Chromu nebo Edge.","Tam klikni na ikonu instalace v adresním řádku."],
+        "mac-safari":["V menu Safari zvol Soubor.","Vyber „Přidat do Docku“.","Potvrď tlačítkem „Přidat“."],
+        "desktop-ostatni":["Klikni na ikonu instalace v adresním řádku.","Když ji nevidíš, otevři menu prohlížeče a vyber „Instalovat aplikaci“.","Potvrď instalaci."]
+      },
+      tip:{
+        "android-firefox":"Pro plnou instalaci (vlastní okno, offline režim) doporučujeme Chrome.",
+        "desktop-firefox":"Chrome nebo Edge si můžeš stáhnout zdarma:"
+      },
+      odkazy:{play:"Chrome na Google Play",chrome:"Stáhnout Chrome",edge:"Stáhnout Edge"}},
+    en:{nadpis:"How to install the app",zavrit:"Close",
+      uvod:"Once installed, the app opens from your home screen like a regular app and works offline too.",
+      kroky:{
+        "ios-safari":["Tap the Share button (square with an arrow pointing up).","Choose “Add to Home Screen”.","Confirm with “Add”."],
+        "ios-jiny":["Tap the Share button or the browser menu.","Choose “Add to Home Screen”.","Confirm with “Add”. If you can't see the option, open this page in Safari and follow the same steps."],
+        "android-firefox":["Open the browser menu (⋮).","Choose “Add to Home Screen”.","This creates a shortcut; the app will open in Firefox."],
+        "android-ostatni":["Open the browser menu (⋮).","Choose “Install app” or “Add to Home Screen”.","Confirm the installation."],
+        "desktop-firefox":["Firefox on desktop doesn't offer app installation.","Open this page in Chrome or Edge.","There, click the install icon in the address bar."],
+        "mac-safari":["In the Safari menu, choose File.","Select “Add to Dock”.","Confirm with “Add”."],
+        "desktop-ostatni":["Click the install icon in the address bar.","If you can't see it, open the browser menu and choose “Install app”.","Confirm the installation."]
+      },
+      tip:{
+        "android-firefox":"For a full installation (its own window, offline mode) we recommend Chrome.",
+        "desktop-firefox":"You can download Chrome or Edge for free:"
+      },
+      odkazy:{play:"Chrome on Google Play",chrome:"Download Chrome",edge:"Download Edge"}},
+    de:{nadpis:"So installierst du die App",zavrit:"Schließen",
+      uvod:"Installiert öffnet sich die App vom Startbildschirm wie eine normale App und funktioniert auch offline.",
+      kroky:{
+        "ios-safari":["Tippe auf die Teilen-Schaltfläche (Quadrat mit Pfeil nach oben).","Wähle „Zum Home-Bildschirm“.","Bestätige mit „Hinzufügen“."],
+        "ios-jiny":["Tippe auf die Teilen-Schaltfläche oder das Browser-Menü.","Wähle „Zum Home-Bildschirm“.","Bestätige mit „Hinzufügen“. Wenn du den Punkt nicht siehst, öffne die Seite in Safari und folge denselben Schritten."],
+        "android-firefox":["Öffne das Browser-Menü (⋮).","Wähle „Zum Startbildschirm hinzufügen“.","Es entsteht eine Verknüpfung; die App öffnet sich in Firefox."],
+        "android-ostatni":["Öffne das Browser-Menü (⋮).","Wähle „App installieren“ oder „Zum Startbildschirm hinzufügen“.","Bestätige die Installation."],
+        "desktop-firefox":["Firefox auf dem Computer bietet keine App-Installation an.","Öffne diese Seite in Chrome oder Edge.","Klicke dort auf das Installationssymbol in der Adressleiste."],
+        "mac-safari":["Wähle im Safari-Menü Ablage.","Wähle „Zum Dock hinzufügen“.","Bestätige mit „Hinzufügen“."],
+        "desktop-ostatni":["Klicke auf das Installationssymbol in der Adressleiste.","Wenn du es nicht siehst, öffne das Browser-Menü und wähle „App installieren“.","Bestätige die Installation."]
+      },
+      tip:{
+        "android-firefox":"Für eine vollständige Installation (eigenes Fenster, Offline-Modus) empfehlen wir Chrome.",
+        "desktop-firefox":"Chrome oder Edge kannst du kostenlos herunterladen:"
+      },
+      odkazy:{play:"Chrome bei Google Play",chrome:"Chrome herunterladen",edge:"Edge herunterladen"}}
+  };
+  var ODKAZY={
+    "android-firefox":[{klic:"play",url:"https://play.google.com/store/apps/details?id=com.android.chrome"}],
+    "desktop-firefox":[{klic:"chrome",url:"https://www.google.com/chrome/"},{klic:"edge",url:"https://www.microsoft.com/edge"}]
+  };
+
+  /* ---------- panel s návodem ---------- */
+  var ov=null;
+  function closeGuide(){ if(ov){ ov.remove(); ov=null; } }
+  function openGuide(lang){
+    closeGuide();
+    var t=TEXTY[lang]||TEXTY.cs, plat=platform();
+    ov=document.createElement("div");
+    ov.className="install-guide-ov";
+    ov.setAttribute("role","dialog");
+    ov.setAttribute("aria-modal","true");
+    ov.setAttribute("aria-label",t.nadpis);
+    ov.style.cssText="position:fixed;inset:0;z-index:99998;background:rgba(43,33,24,.45);display:flex;align-items:flex-end;justify-content:center;font-family:inherit";
+    var kroky=(t.kroky[plat]||t.kroky["desktop-ostatni"]).map(function(k,i){
+      return '<li style="display:flex;gap:12px;align-items:flex-start;margin:0 0 12px">'+
+        '<span style="flex:0 0 auto;width:28px;height:28px;border-radius:50%;background:#eef4e9;border:2px solid #b9cfb2;color:#3f3428;font-weight:800;display:flex;align-items:center;justify-content:center">'+(i+1)+'</span>'+
+        '<span style="padding-top:3px">'+k+'</span></li>';
+    }).join("");
+    var tip=t.tip[plat]?'<p style="margin:4px 0 10px;color:#6b5d49">'+t.tip[plat]+'</p>':"";
+    var odkazy=(ODKAZY[plat]||[]).map(function(o){
+      return '<a href="'+o.url+'" target="_blank" rel="noopener" style="display:inline-block;margin:0 8px 4px 0;padding:9px 16px;border:2px solid #e8d9bd;border-radius:999px;background:#fff;color:#3f3428;font-weight:600;text-decoration:none">'+t.odkazy[o.klic]+'</a>';
+    }).join("");
+    ov.innerHTML='<div style="background:#fffaf0;color:#3f3428;width:100%;max-width:520px;max-height:88vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 22px calc(20px + env(safe-area-inset-bottom,0px));box-sizing:border-box;box-shadow:0 -8px 32px rgba(0,0,0,.25);font-size:16px;line-height:1.45">'+
+      '<div style="display:flex;align-items:flex-start;gap:12px"><h2 style="margin:0;flex:1;font-size:21px">📲 '+t.nadpis+'</h2>'+
+      '<button type="button" data-zavrit aria-label="'+t.zavrit+'" style="border:0;background:#f3e9d7;width:36px;height:36px;border-radius:50%;font-size:19px;line-height:1;cursor:pointer;color:#3f3428">×</button></div>'+
+      '<p style="margin:10px 0 16px;color:#6b5d49">'+t.uvod+'</p>'+
+      '<ol style="list-style:none;margin:0;padding:0">'+kroky+'</ol>'+tip+
+      (odkazy?'<p style="margin:6px 0 0">'+odkazy+'</p>':"")+'</div>';
+    ov.addEventListener("click",function(e){
+      if(e.target===ov||e.target.closest("[data-zavrit]")) closeGuide();
+    });
+    document.body.appendChild(ov);
+    var z=ov.querySelector("[data-zavrit]"); if(z) z.focus();
+  }
+
+  function bind(el,opts){
+    if(!el) return;
+    opts=opts||{};
+    var langFn=typeof opts.lang==="function"?opts.lang:function(){ return opts.lang||"cs"; };
+    bound.push({el:el});
+    el.hidden=installed||isStandalone();
+    el.onclick=function(){
+      if(deferredPrompt){
+        var p=deferredPrompt; deferredPrompt=null;
+        p.prompt();
+        if(p.userChoice) p.userChoice.then(function(){ refresh(); });
+      }else{
+        openGuide(langFn());
+      }
+    };
+  }
+  window.InstallGuide={
+    bind:bind,
+    open:openGuide,
+    close:closeGuide,
+    platform:platform,
+    isStandalone:isStandalone,
+    _setPrompt:function(p){ deferredPrompt=p; } // jen pro testy
+  };
+})();
+
+</script>
+<script>
 "use strict";
 /* Herní centrum — rozšiřitelné: nové téma = položka v data.json,
    nová hra = záznam v GAMES + funkce render(container, done). */
@@ -1409,15 +1581,9 @@ const $app = document.getElementById("app");
 window.__coffeeOpts={self:"herni-centrum"};
 const state = { profile:null, game:null, theme:null, level:1, turn:0, session:0, sound: localStorage.getItem("hc-sound")!=="off" };
 let stars = {};
-let installPrompt=null;
-window.addEventListener("beforeinstallprompt",e=>{
-  e.preventDefault(); installPrompt=e;
-  const b=document.getElementById("btn-install"); if(b) b.hidden=false;
-});
-window.addEventListener("appinstalled",()=>{
-  installPrompt=null;
-  const b=document.getElementById("btn-install"); if(b) b.hidden=true;
-});
+/* Instalaci řeší sdílený snippet install-snippet.js (InstallGuide):
+   tlačítko je viditelné vždy, když aplikace neběží nainstalovaná;
+   bez nabídky prohlížeče otevře návod pro danou platformu. */
 try { stars = JSON.parse(localStorage.getItem("hc-stars")||"{}"); } catch(e){ stars={}; }
 
 const PROFILES = [
@@ -1659,6 +1825,7 @@ window.addEventListener("popstate",e=>{
 function navPanelKind(el){
   if(!el||el.nodeType!==1) return null;
   if(el.classList.contains("coffee-ov")) return "kafe";
+  if(el.classList.contains("install-guide-ov")) return "instalace";
   if(el.classList.contains("help-overlay")) return el.dataset.hcNoNav?null:"napoveda";
   if(el.id!=="update-bar"&&el.style.position==="fixed"&&parseInt(el.style.zIndex,10)>=9999) return "feedback";
   return null;
@@ -1712,20 +1879,14 @@ function screenProfiles(){
       <div class="tile-label">${t("domu.karticky")}</div><div class="tile-sub">${t("domu.kartickySub")}</div>
     </button></div>
   <div id="jazyk-prepinac" style="text-align:center;margin-top:26px"></div>
-  <p style="text-align:center;margin-top:18px"><button id="btn-install" ${installPrompt?"":"hidden"} style="border:2px solid #b9cfb2;background:#eef4e9;border-radius:999px;padding:12px 26px;font-size:17px;font-weight:700;color:#3f3428;cursor:pointer;font-family:inherit;margin-bottom:10px">${t("sdilene.obecne.instalovat")}</button><br><button id="btn-coffee" style="border:2px solid #e8d9bd;background:#fff;border-radius:999px;padding:12px 26px;font-size:17px;font-weight:600;color:#3f3428;cursor:pointer;font-family:inherit">${t("sdilene.coffee.nadpis")}</button><br><button id="btn-download" title="${t("sdilene.obecne.zalohaTitul")}" style="border:0;background:none;padding:6px 10px;font-size:13px;color:#9a8b74;cursor:pointer;font-family:inherit;margin-top:14px;text-decoration:underline;text-underline-offset:3px">${t("sdilene.obecne.zaloha")}</button></p>
+  <p style="text-align:center;margin-top:18px"><button id="btn-install" style="border:2px solid #b9cfb2;background:#eef4e9;border-radius:999px;padding:12px 26px;font-size:17px;font-weight:700;color:#3f3428;cursor:pointer;font-family:inherit;margin-bottom:10px">${t("sdilene.obecne.instalovat")}</button><br><button id="btn-coffee" style="border:2px solid #e8d9bd;background:#fff;border-radius:999px;padding:12px 26px;font-size:17px;font-weight:600;color:#3f3428;cursor:pointer;font-family:inherit">${t("sdilene.coffee.nadpis")}</button><br><button id="btn-download" title="${t("sdilene.obecne.zalohaTitul")}" style="border:0;background:none;padding:6px 10px;font-size:13px;color:#9a8b74;cursor:pointer;font-family:inherit;margin-top:14px;text-decoration:underline;text-underline-offset:3px">${t("sdilene.obecne.zaloha")}</button></p>
   <div id="dalsi-aplikace" style="max-width:420px;margin:24px auto 0;padding:0 4px"></div>
   <p style="text-align:center;color:#a08c6d;font-size:14px;margin-top:18px">${t("domu.rodice")}</p>`;
   I18n.switcher(document.getElementById("jazyk-prepinac"),{theme:"light"});
   document.getElementById("btn-coffee").onclick=()=>window.Coffee.open();
   if(window.MojeAplikace)MojeAplikace.render(document.getElementById("dalsi-aplikace"),{self:"herni-centrum",theme:"light"});
   document.getElementById("btn-download").onclick=()=>window.downloadCurrentVersion("herni-centrum.html");
-  document.getElementById("btn-install").onclick=async()=>{
-    if(!installPrompt) return;
-    installPrompt.prompt();
-    await installPrompt.userChoice;
-    installPrompt=null;
-    document.getElementById("btn-install").hidden=true;
-  };
+  InstallGuide.bind(document.getElementById("btn-install"),{lang:()=>I18n.lang});
   document.getElementById("tile-karticky").onclick=()=>{sndTap();screenCards();};
   $app.querySelectorAll("[data-profile]").forEach(b=>b.onclick=()=>{
     sndTap(); state.profile=b.dataset.profile; state.level=profileDef().defLevel; state.turn=0; updateStars(); screenGames();
@@ -2431,7 +2592,7 @@ I18n.onChange(()=>{
   };
 })();
 
-Mereni.init({app:'herni-centrum',verze:'1.3'});
+Mereni.init({app:'herni-centrum',verze:'1.4'});
 document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#btn-download'))Mereni.udalost('stazeni-zalohy');},true);
 /* Nápady a připomínky — společný snippet pro všechny aplikace.
    Nenápadný odkaz „💡 Nápad nebo připomínka“ otevře krátký formulář.
@@ -2676,7 +2837,7 @@ document.addEventListener('click',function(e){if(e.target.closest&&e.target.clos
   };
 })();
 
-(function(){function umisti(){var d=document.getElementById('dalsi-aplikace');if(d&&!document.getElementById('napady-odkaz')){var c=document.createElement('div');c.id='napady-odkaz';c.style.cssText='text-align:center;margin-top:8px';d.after(c);Napady.render(c,{app:'herni-centrum',verze:'1.3',theme:'svetla'});}}new MutationObserver(umisti).observe(document.getElementById('app'),{childList:true});umisti();})();
+(function(){function umisti(){var d=document.getElementById('dalsi-aplikace');if(d&&!document.getElementById('napady-odkaz')){var c=document.createElement('div');c.id='napady-odkaz';c.style.cssText='text-align:center;margin-top:8px';d.after(c);Napady.render(c,{app:'herni-centrum',verze:'1.4',theme:'svetla'});}}new MutationObserver(umisti).observe(document.getElementById('app'),{childList:true});umisti();})();
 </script>
 </body>
 </html>
